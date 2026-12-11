@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>معركة العلوم التكتيكية | تصنيف المحاليل</title>
+    <!-- تحميل خط Cairo العربي الاحترافي -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --pubg-gold: #F2A900;
+            --pubg-gold-glow: rgba(242, 169, 0, 0.5);
+            --pubg-dark: #0f1319;
+            --pubg-slate: #1a212b;
+            --pubg-panel: rgba(18, 24, 33, 0.92);
+            --pubg-danger: #ef4444;
+            --pubg-success: #10b981;
+            --pubg-border: rgba(242, 169, 0, 0.35);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--pubg-dark);
+            color: #f8fafc;
+            touch-action: none;
+        }
+
+        /* حاوية اللعبة الرئيسية */
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* كانفاس ساحة المعركة */
+        #battleCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        /* تأثير وميض الضرر الأحمر على الشاشة */
+        #damage-vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            z-index: 15;
+            box-shadow: inset 0 0 90px 30px rgba(239, 68, 68, 0);
+            transition: box-shadow 0.15s ease-out;
+        }
+        #damage-vignette.active {
+            box-shadow: inset 0 0 110px 45px rgba(239, 68, 68, 0.75);
+        }
+
+        /* الشريط العلوي التكتيكي HUD */
+        #hud-top {
+            position: relative;
+            z-index: 10;
+            width: 100%;
+            padding: 10px 14px;
+            background: linear-gradient(180deg, rgba(10, 14, 20, 0.96) 0%, rgba(15, 20, 28, 0.85) 100%);
+            border-bottom: 2px solid var(--pubg-gold);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .hud-stats-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .stat-badge {
+            background: var(--pubg-slate);
+            border: 1px solid var(--pubg-border);
+            padding: 4px 12px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+        }
+
+        .stat-label {
+            color: #94a3b8;
+            font-size: 0.8rem;
+        }
+
+        .stat-value {
+            color: var(--pubg-gold);
+            font-weight: 900;
+            font-size: 1rem;
+        }
+
+        /* شريط الصحة HP */
+        .hp-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--pubg-slate);
+            border: 1px solid var(--pubg-border);
+            padding: 4px 10px;
+            border-radius: 6px;
+            min-width: 145px;
+        }
+
+        .hp-bar-bg {
+            flex: 1;
+            height: 12px;
+            background: #090d12;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+
+        #hp-bar-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #10b981, #34d399);
+            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), background 0.3s;
+        }
+
+        #hp-bar-fill.medium {
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        }
+
+        #hp-bar-fill.low {
+            background: linear-gradient(90deg, #dc2626, #ef4444);
+        }
+
+        /* زر كتم الصوت */
+        #mute-btn {
+            background: var(--pubg-slate);
+            border: 1px solid var(--pubg-gold);
+            color: var(--pubg-gold);
+            padding: 4px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 700;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+        }
+        #mute-btn:hover {
+            background: var(--pubg-gold);
+            color: var(--pubg-dark);
+        }
+
+        /* صندوق السؤال الحالي */
+        #question-banner {
+            background: rgba(26, 33, 43, 0.95);
+            border-right: 4px solid var(--pubg-gold);
+            border-left: 4px solid var(--pubg-gold);
+            border-radius: 8px;
+            padding: 8px 14px;
+            text-align: center;
+            box-shadow: inset 0 0 15px rgba(242, 169, 0, 0.1);
+        }
+
+        #question-text {
+            font-size: clamp(0.95rem, 2.5vw, 1.25rem);
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.4;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.8);
+        }
+
+        /* الشاشات المنبثقة (البداية / الفوز / الخسارة) */
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            z-index: 30;
+            background: radial-gradient(circle at center, rgba(20, 27, 36, 0.92) 0%, rgba(9, 12, 17, 0.98) 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            backdrop-filter: blur(6px);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .tactical-card {
+            background: var(--pubg-panel);
+            border: 2px solid var(--pubg-gold);
+            border-radius: 14px;
+            max-width: 540px;
+            width: 100%;
+            padding: 28px 24px;
+            text-align: center;
+            box-shadow: 0 0 40px rgba(242, 169, 0, 0.25), inset 0 0 20px rgba(242, 169, 0, 0.08);
+            position: relative;
+        }
+
+        .tactical-tag {
+            display: inline-block;
+            background: rgba(242, 169, 0, 0.18);
+            border: 1px solid var(--pubg-gold);
+            color: var(--pubg-gold);
+            font-size: 0.8rem;
+            font-weight: 800;
+            padding: 3px 12px;
+            border-radius: 20px;
+            margin-bottom: 12px;
+            letter-spacing: 0.5px;
+        }
+
+        .card-title {
+            font-size: clamp(1.5rem, 4vw, 2.2rem);
+            font-weight: 900;
+            color: #ffffff;
+            margin-bottom: 8px;
+            text-shadow: 0 3px 10px rgba(0,0,0,0.7);
+        }
+
+        .card-title span {
+            color: var(--pubg-gold);
+        }
+
+        .card-subtitle {
+            color: #cbd5e1;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+            line-height: 1.6;
+        }
+
+        .controls-guide {
+            background: rgba(15, 19, 25, 0.8);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 12px;
+            margin-bottom: 22px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            font-size: 0.85rem;
+            color: #e2e8f0;
+        }
+
+        .guide-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 6px;
+            border-radius: 6px;
+        }
+
+        .pubg-btn {
+            background: linear-gradient(135deg, #F2A900 0%, #d97706 100%);
+            color: #0f1319;
+            border: none;
+            padding: 14px 32px;
+            font-size: 1.15rem;
+            font-weight: 900;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            box-shadow: 0 6px 20px rgba(242, 169, 0, 0.4);
+            transition: transform 0.15s, box-shadow 0.15s;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .pubg-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(242, 169, 0, 0.6);
+        }
+
+        .pubg-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* إحصائيات النهاية */
+        .end-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin: 18px 0 24px;
+        }
+
+        .end-stat-box {
+            background: rgba(15, 19, 25, 0.85);
+            border: 1px solid var(--pubg-border);
+            border-radius: 8px;
+            padding: 10px 6px;
+        }
+
+        .end-stat-num {
+            font-size: 1.3rem;
+            font-weight: 900;
+            color: var(--pubg-gold);
+        }
+
+        .end-stat-lbl {
+            font-size: 0.78rem;
+            color: #94a3b8;
+        }
+
+        .chicken-banner {
+            background: linear-gradient(90deg, transparent, rgba(242, 169, 0, 0.25), transparent);
+            border-top: 1px solid var(--pubg-gold);
+            border-bottom: 1px solid var(--pubg-gold);
+            padding: 8px;
+            margin-bottom: 14px;
+            color: var(--pubg-gold);
+            font-weight: 900;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+        }
+
+        @media (max-width: 600px) {
+            #hud-top {
+                padding: 8px 10px;
+                gap: 6px;
+            }
+            .stat-badge {
+                padding: 3px 8px;
+                font-size: 0.8rem;
+            }
+            .hp-container {
+                min-width: 115px;
+                padding: 3px 8px;
+            }
+            .controls-guide {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- وميض الضرر -->
+    <div id="damage-vignette"></div>
+
+    <!-- الشريط العلوي HUD -->
+    <header id="hud-top">
+        <div class="hud-stats-row">
+            <div class="stat-badge">
+                <span class="stat-label">المهمة:</span>
+                <span class="stat-value" id="progress-text">السؤال 1 من 12</span>
+            </div>
+
+            <div class="stat-badge">
+                <span class="stat-label">النقاط:</span>
+                <span class="stat-value" id="score-text">0</span>
+            </div>
+
+            <div class="hp-container">
+                <span class="stat-label">HP</span>
+                <div class="hp-bar-bg">
+                    <div id="hp-bar-fill"></div>
+                </div>
+                <span class="stat-value" id="hp-text" style="font-size: 0.85rem;">100%</span>
+            </div>
+
+            <button id="mute-btn" title="تبديل الصوت">
+                <span id="mute-icon">🔊</span>
+                <span id="mute-label">الصوت</span>
+            </button>
+        </div>
+
+        <div id="question-banner">
+            <div id="question-text">استعد للهبوط في ساحة المعركة!</div>
+        </div>
+    </header>
+
+    <!-- ساحة المعركة Canvas -->
+    <canvas id="battleCanvas"></canvas>
+
+    <!-- شاشة البداية -->
+    <div id="start-screen" class="overlay-screen">
+        <div class="tactical-card">
+            <div class="tactical-tag">PUBG TACTICAL QUIZ • العلوم: الدرس الأول</div>
+            <h1 class="card-title">معركة <span>تصنيف المحاليل</span></h1>
+            <p class="card-subtitle">
+                صوّب مدفعك التكتيكي نحو صناديق الإمداد الجوية التي تحمل الإجابة الصحيحة حول المحاليل الحمضية والقلوية والمتعادلة، وفجّرها قبل وصولها إلى خط الدفاع!
+            </p>
+            <div class="controls-guide">
+                <div class="guide-item">🖱️ / 📱 السحب أو اللمس للتحرك والإطلاق</div>
+                <div class="guide-item">⌨️ الأسهم (يمين/يسار) + مسافة للإطلاق</div>
+            </div>
+            <button id="start-btn" class="pubg-btn">
+                <span>🎯 ابدأ المعركة (Start Battle)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- شاشة الفوز -->
+    <div id="win-screen" class="overlay-screen hidden">
+        <div class="tactical-card">
+            <div class="chicken-banner">🏆 WINNER WINNER CHICKEN DINNER! 🏆</div>
+            <h2 class="card-title"><span>فوز ساحق!</span></h2>
+            <p class="card-subtitle">لقد سيطرت على ساحة المعركة وأثبتّ تفوقك في درس تصنيف المحاليل وورق دوار الشمس.</p>
+            <div class="end-stats">
+                <div class="end-stat-box">
+                    <div class="end-stat-num" id="win-score">0</div>
+                    <div class="end-stat-lbl">النتيجة النهائية</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-num" id="win-accuracy">100%</div>
+                    <div class="end-stat-lbl">دقة التصويب</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-num" id="win-hp">100%</div>
+                    <div class="end-stat-lbl">الصحة المتبقية</div>
+                </div>
+            </div>
+            <button id="win-replay-btn" class="pubg-btn">
+                <span>🔄 معركة جديدة (العب مجدداً)</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- شاشة الخسارة -->
+    <div id="lose-screen" class="overlay-screen hidden">
+        <div class="tactical-card" style="border-color: var(--pubg-danger);">
+            <div class="tactical-tag" style="border-color: var(--pubg-danger); color: var(--pubg-danger); background: rgba(239,68,68,0.15);">تم القضاء عليك • ELIMINATED</div>
+            <h2 class="card-title" style="color: #f87171;">حظاً أوفر في المرة القادمة!</h2>
+            <p class="card-subtitle">نفدت نقاط صحتك (HP) بسبب الإصابات الخاطئة أو اختراق صناديق الإمداد لخط دفاعك.</p>
+            <div class="end-stats">
+                <div class="end-stat-box">
+                    <div class="end-stat-num" id="lose-score">0</div>
+                    <div class="end-stat-lbl">النقاط المحققة</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-num" id="lose-reached">1/12</div>
+                    <div class="end-stat-lbl">الأسئلة المجتازة</div>
+                </div>
+                <div class="end-stat-box">
+                    <div class="end-stat-num" id="lose-accuracy">0%</div>
+                    <div class="end-stat-lbl">دقة التصويب</div>
+                </div>
+            </div>
+            <button id="lose-replay-btn" class="pubg-btn">
+                <span>⚡ إعادة المحاولة فوراً</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. قاعدة بيانات الأسئلة المستخرجة حصرياً من ملف PDF المرفق
+ * (الأضواء علوم 6ب - الدرس الأول: تصنيف المحاليل)
+ * ============================================================================
+ */
+const QUESTIONS = [
+    {
+        q: "مخلوط سائل متجانس التركيب يتكون من مذيب ومذاب:",
+        options: ["المحلول", "الراسب", "العنصر", "المركب الصلب"],
+        answer: 0
+    },
+    {
+        q: "عند خلط السكر بالماء يذوب السكر في الماء، ويُسمى السكر في هذه الحالة:",
+        options: ["مذيباً", "مذاباً", "محلولاً حمضياً", "ورق ترشيح"],
+        answer: 1
+    },
+    {
+        q: "أشرطة ورقية خاصة تُستخدم للكشف عن نوع المحلول (حمضي، قلوي، متعادل) من خلال تغير لونها:",
+        options: ["ورق الترشيح", "ورق دوار الشمس", "ورق الألومنيوم", "ورق الكرتون"],
+        answer: 1
+    },
+    {
+        q: "المحاليل التي تحول لون ورقة دوار الشمس الزرقاء إلى اللون الأحمر هي المحاليل:",
+        options: ["القلوية", "الحمضية", "المتعادلة", "الملحية"],
+        answer: 1
+    },
+    {
+        q: "المحاليل التي تحول لون ورقة دوار الشمس الحمراء إلى اللون الأزرق هي المحاليل:",
+        options: ["الحمضية", "القلوية (القاعدية)", "المتعادلة", "السكرية"],
+        answer: 1
+    },
+    {
+        q: "أي مما يلي يُعد من أمثلة المحاليل الحمضية؟",
+        options: ["ماء الجير", "محلول الصابون", "عصير الليمون والخل", "الماء المقطر"],
+        answer: 2
+    },
+    {
+        q: "أي مما يلي يُعد من أمثلة المحاليل القلوية؟",
+        options: ["حمض الهيدروكلوريك المخفف", "ماء الجير ومحلول الصابون", "الماء السكري", "الماء المالح"],
+        answer: 1
+    },
+    {
+        q: "لا يتغير لون أي من ورقتي دوار الشمس الحمراء أو الزرقاء عند وضعهما في:",
+        options: ["محلول الأمونيا", "الماء المالح والمقطر", "عصير الليمون", "الماء المكربن"],
+        answer: 1
+    },
+    {
+        q: "الماء المكربن (الماء الغازي) يحتوي على غاز ثاني أكسيد الكربون المذاب مما يجعله ذا خواص:",
+        options: ["قلوية", "حمضية", "متعادلة", "قاعدية"],
+        answer: 1
+    },
+    {
+        q: "عند وضع قطرات من محلول صودا الخبز على ورقة دوار الشمس الحمراء فإنها تتحول إلى اللون:",
+        options: ["الأخضر", "الأزرق", "الأصفر", "تظل حمراء"],
+        answer: 1
+    },
+    {
+        q: "أثناء نشاط التمييز بين المحاليل، يجب غسل الساق الزجاجية بالماء وتنظيفها جيداً عند:",
+        options: ["الانتهاء من التجربة فقط", "تغيير المحلول في كل مرة", "لبس نظارات السلامة", "وضع ورق الترشيح"],
+        answer: 1
+    },
+    {
+        q: "يُعرف محلول هيدروكسيد الكالسيوم باسم ماء الجير، وهو من المحاليل:",
+        options: ["الحمضية", "القلوية", "المتعادلة", "الغازية"],
+        answer: 1
+    }
+];
+
+/**
+ * ============================================================================
+ * 2. محرك الصوتيات التكتيكي (Web Audio API Synthesizer - بدون ملفات خارجية)
+ * ============================================================================
+ */
+class TacticalAudio {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioContext();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    // صوت إطلاق نار بندقية هجومية M416
+    playShoot() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        // ضوضاء بيضاء للانفجار الأولي
+        const bufferSize = this.ctx.sampleRate * 0.08;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.015));
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(1200, now);
+        filter.Q.value = 1.2;
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+
+        // نبضة تردد منخفض لقوة الطلقة
+        const osc = this.ctx.createOscillator();
+        const oscGain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(45, now + 0.06);
+        oscGain.gain.setValueAtTime(0.25, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+
+        osc.connect(oscGain);
+        oscGain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.06);
+    }
+
+    // صوت انفجار ضخم عند إصابة الهدف الصحيح
+    playExplosion() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        // موجة جهير عميقة (Sub-bass)
+        const osc = this.ctx.createOscillator();
+        const oscGain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(130, now);
+        osc.frequency.exponentialRampToValueAtTime(24, now + 0.55);
+        oscGain.gain.setValueAtTime(0.65, now);
+        oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc.connect(oscGain);
+        oscGain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.55);
+
+        // ضوضاء انفجار شظايا
+        const bufferSize = this.ctx.sampleRate * 0.5;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.12));
+        }
+
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(850, now);
+        filter.frequency.exponentialRampToValueAtTime(120, now + 0.5);
+
+        const nGain = this.ctx.createGain();
+        nGain.gain.setValueAtTime(0.5, now);
+        nGain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(this.ctx.destination);
+        noise.start(now);
+
+        // نغمة تأكيد إيجابية سريعة
+        const chime = this.ctx.createOscillator();
+        const cGain = this.ctx.createGain();
+        chime.type = 'triangle';
+        chime.frequency.setValueAtTime(523.25, now + 0.05); // C5
+        chime.frequency.setValueAtTime(783.99, now + 0.14); // G5
+        cGain.gain.setValueAtTime(0.2, now + 0.05);
+        cGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        chime.connect(cGain);
+        cGain.connect(this.ctx.destination);
+        chime.start(now + 0.05);
+        chime.stop(now + 0.35);
+    }
+
+    // صوت إنذار وارتداد رصاصة عند الخطأ أو الضرر
+    playDamage() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+
+        // ارتداد معدني (Ricochet)
+        const ric = this.ctx.createOscillator();
+        const ricGain = this.ctx.createGain();
+        ric.type = 'sawtooth';
+        ric.frequency.setValueAtTime(900, now);
+        ric.frequency.exponentialRampToValueAtTime(2400, now + 0.12);
+        ricGain.gain.setValueAtTime(0.18, now);
+        ricGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        ric.connect(ricGain);
+        ricGain.connect(this.ctx.destination);
+        ric.start(now);
+        ric.stop(now + 0.12);
+
+        // جرس إنذار منخفض
+        const buzz = this.ctx.createOscillator();
+        const buzzGain = this.ctx.createGain();
+        buzz.type = 'sawtooth';
+        buzz.frequency.setValueAtTime(140, now + 0.05);
+        buzz.frequency.linearRampToValueAtTime(95, now + 0.35);
+        buzzGain.gain.setValueAtTime(0.28, now + 0.05);
+        buzzGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        buzz.connect(buzzGain);
+        buzzGain.connect(this.ctx.destination);
+        buzz.start(now + 0.05);
+        buzz.stop(now + 0.35);
+    }
+
+    // لحن الفوز الملكي (Chicken Dinner Fanfare)
+    playVictory() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+        const times = [0, 0.14, 0.28, 0.42, 0.62, 0.78];
+        const durations = [0.12, 0.12, 0.12, 0.18, 0.14, 0.5];
+
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + times[idx]);
+            gain.gain.setValueAtTime(0.28, now + times[idx]);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + times[idx] + durations[idx]);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + times[idx]);
+            osc.stop(now + times[idx] + durations[idx]);
+        });
+    }
+
+    // لحن الخسارة الدرامي
+    playGameOver() {
+        if (this.muted) return;
+        this.init();
+        const now = this.ctx.currentTime;
+        const notes = [392.00, 369.99, 349.23, 311.13];
+        notes.forEach((freq, idx) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.24);
+            gain.gain.setValueAtTime(0.22, now + idx * 0.24);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.24 + 0.22);
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now + idx * 0.24);
+            osc.stop(now + idx * 0.24 + 0.22);
+        });
+    }
+}
+
+/**
+ * ============================================================================
+ * 3. منطق اللعبة والرسوميات المتقدمة (HTML5 Canvas 2D)
+ * ============================================================================
+ */
+const canvas = document.getElementById('battleCanvas');
+const ctx = canvas.getContext('2d');
+const audio = new TacticalAudio();
+
+// عناصر الواجهة
+const hudTop = document.getElementById('hud-top');
+const progressText = document.getElementById('progress-text');
+const scoreText = document.getElementById('score-text');
+const hpBarFill = document.getElementById('hp-bar-fill');
+const hpText = document.getElementById('hp-text');
+const questionText = document.getElementById('question-text');
+const damageVignette = document.getElementById('damage-vignette');
+
+const startScreen = document.getElementById('start-screen');
+const winScreen = document.getElementById('win-screen');
+const loseScreen = document.getElementById('lose-screen');
+
+// حالة اللعبة
+let gameState = 'START'; // START, PLAYING, WIN, LOSE
+let width = 0;
+let height = 0;
+let hudHeight = 100;
+
+let currentQIndex = 0;
+let score = 0;
+let hp = 100;
+let shotsFired = 0;
+let correctHits = 0;
+
+// تأثيرات بصرية
+let screenShake = 0;
+let radarAngle = 0;
+let gridOffset = 0;
+let muzzleFlashTimer = 0;
+
+// كيانات اللعبة
+const player = {
+    x: 0,
+    y: 0,
+    width: 64,
+    height: 64,
+    speed: 520,
+    targetX: null,
+    shootCooldown: 0
+};
+
+let bullets = [];
+let crates = [];
+let particles = [];
+let shockwaves = [];
+let floatingTexts = [];
+
+// مدخلات التحكم
+const keys = { left: false, right: false, space: false };
+let isPointerDown = false;
+
+// ضبط أبعاد الكانفاس بتجاوب كامل
+function resizeCanvas() {
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = width;
+    canvas.height = height;
+    hudHeight = hudTop.offsetHeight || 105;
+
+    player.y = height - 55;
+    if (player.x === 0 || player.x > width - 40) {
+        player.x = width / 2;
+    }
+
+    // إعادة توزيع الصناديق أفقياً إذا تغير حجم الشاشة
+    if (crates.length === 4) {
+        const colW = width / 4;
+        crates.forEach((c, i) => {
+            c.width = Math.min(colW - 14, 195);
+            c.x = colW * i + (colW - c.width) / 2;
+        });
+    }
+}
+window.addEventListener('resize', resizeCanvas);
+
+// تحديث شريط HUD
+function updateHUD() {
+    progressText.textContent = `السؤال ${Math.min(currentQIndex + 1, QUESTIONS.length)} من ${QUESTIONS.length}`;
+    scoreText.textContent = score;
+    hpText.textContent = `${Math.max(0, hp)}%`;
+    hpBarFill.style.width = `${Math.max(0, hp)}%`;
+
+    hpBarFill.classList.remove('medium', 'low');
+    if (hp <= 25) {
+        hpBarFill.classList.add('low');
+    } else if (hp <= 50) {
+        hpBarFill.classList.add('medium');
+    }
+}
+
+// تفعيل وميض الضرر واهتزاز الشاشة
+function triggerDamageFeedback(amountText, x, y) {
+    screenShake = 16;
+    damageVignette.classList.add('active');
+    setTimeout(() => damageVignette.classList.remove('active'), 240);
+    audio.playDamage();
+
+    floatingTexts.push({
+        text: amountText,
+        x: x,
+        y: y,
+        color: '#ef4444',
+        alpha: 1,
+        vy: -65,
+        scale: 1.2
+    });
+}
+
+// توليد موجة جديدة من صناديق الإمداد (4 خيارات للسؤال الحالي)
+function spawnQuestionWave() {
+    if (currentQIndex >= QUESTIONS.length) {
+        endGame(true);
+        return;
+    }
+
+    const qData = QUESTIONS[currentQIndex];
+    questionText.textContent = qData.q;
+    updateHUD();
+
+    crates = [];
+    const colW = width / 4;
+    const crateW = Math.min(colW - 12, 200);
+    const crateH = width < 600 ? 78 : 84;
+    // سرعة نزول متدرجة ومناسبة للقراءة والتصويب
+    const baseSpeed = Math.max(38, Math.min(62, (height - hudHeight) * 0.068)) + (currentQIndex * 1.4);
+
+    qData.options.forEach((optText, idx) => {
+        crates.push({
+            index: idx,
+            text: optText,
+            isCorrect: idx === qData.answer,
+            x: colW * idx + (colW - crateW) / 2,
+            y: hudHeight + 28 + (idx % 2 === 0 ? 0 : 14), // تدرج طفيف لجمالية الحركة
+            width: crateW,
+            height: crateH,
+            vy: baseSpeed,
+            swayOffset: Math.random() * Math.PI * 2,
+            hitFlash: 0,
+            disabled: false
+        });
+    });
+}
+
+// بدء / إعادة تشغيل المعركة
+function startGame() {
+    audio.init();
+    currentQIndex = 0;
+    score = 0;
+    hp = 100;
+    shotsFired = 0;
+    correctHits = 0;
+    bullets = [];
+    particles = [];
+    shockwaves = [];
+    floatingTexts = [];
+    player.x = width / 2;
+    player.targetX = null;
+
+    startScreen.classList.add('hidden');
+    winScreen.classList.add('hidden');
+    loseScreen.classList.add('hidden');
+
+    gameState = 'PLAYING';
+    resizeCanvas();
+    spawnQuestionWave();
+}
+
+// إنهاء اللعبة (فوز أو خسارة)
+function endGame(isWin) {
+    gameState = isWin ? 'WIN' : 'LOSE';
+    const accuracy = shotsFired > 0 ? Math.round((correctHits / shotsFired) * 100) : 0;
+
+    if (isWin) {
+        audio.playVictory();
+        document.getElementById('win-score').textContent = score;
+        document.getElementById('win-accuracy').textContent = `${accuracy}%`;
+        document.getElementById('win-hp').textContent = `${hp}%`;
+        winScreen.classList.remove('hidden');
+    } else {
+        audio.playGameOver();
+        document.getElementById('lose-score').textContent = score;
+        document.getElementById('lose-reached').textContent = `${currentQIndex}/${QUESTIONS.length}`;
+        document.getElementById('lose-accuracy').textContent = `${accuracy}%`;
+        loseScreen.classList.remove('hidden');
+    }
+}
+
+// إطلاق رصاصة من برج اللاعب
+function fireBullet() {
+    if (gameState !== 'PLAYING' || player.shootCooldown > 0) return;
+
+    audio.playShoot();
+    shotsFired++;
+    player.shootCooldown = 0.22; // معدل إطلاق متوازن
+    muzzleFlashTimer = 0.08;
+
+    bullets.push({
+        x: player.x,
+        y: player.y - 36,
+        vy: -780,
+        radius: 5,
+        trail: []
+    });
+
+    // شرارات فوهة البندقية
+    for (let i = 0; i < 6; i++) {
+        particles.push({
+            x: player.x,
+            y: player.y - 36,
+            vx: (Math.random() - 0.5) * 180,
+            vy: -Math.random() * 220 - 60,
+            size: Math.random() * 3 + 2,
+            color: i % 2 === 0 ? '#F2A900' : '#fef08a',
+            alpha: 1,
+            decay: 5
+        });
+    }
+}
+
+// إنشاء انفجار ناري ضخم عند تدمير صندوق
+function createExplosion(x, y, isBigSuccess) {
+    shockwaves.push({
+        x: x,
+        y: y,
+        radius: 10,
+        maxRadius: isBigSuccess ? 150 : 75,
+        alpha: 1,
+        color: isBigSuccess ? '#F2A900' : '#ef4444'
+    });
+
+    const count = isBigSuccess ? 45 : 22;
+    const colors = isBigSuccess
+        ? ['#F2A900', '#fbbf24', '#f97316', '#ef4444', '#ffffff']
+        : ['#ef4444', '#94a3b8', '#475569'];
+
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * (isBigSuccess ? 340 : 180) + 40;
+        particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: Math.random() * (isBigSuccess ? 6 : 4) + 2,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            alpha: 1,
+            decay: Math.random() * 1.4 + 0.9
+        });
+    }
+}
+
+// معالجة إصابة صندوق برصاصة
+function handleCrateHit(crate) {
+    const centerX = crate.x + crate.width / 2;
+    const centerY = crate.y + crate.height / 2;
+
+    if (crate.isCorrect) {
+        // إجابة صحيحة!
+        correctHits++;
+        score += 100;
+        screenShake = 14;
+        audio.playExplosion();
+        createExplosion(centerX, centerY, true);
+
+        floatingTexts.push({
+            text: '+100 نقطة! إصابة دقيقة',
+            x: centerX,
+            y: centerY,
+            color: '#10b981',
+            alpha: 1,
+            vy: -70,
+            scale: 1.25
+        });
+
+        currentQIndex++;
+        updateHUD();
+        // تحميل السؤال التالي فوراً بسلاسة
+        spawnQuestionWave();
+    } else {
+        // إجابة خاطئة!
+        crate.disabled = true;
+        crate.hitFlash = 1;
+        hp -= 25;
+        createExplosion(centerX, centerY, false);
+        triggerDamageFeedback('-25 HP خطأ!', centerX, centerY);
+        updateHUD();
+
+        if (hp <= 0) {
+            endGame(false);
+        }
+    }
+}
+
+// التفاف النص العربي داخل الصندوق بشكل أنيق
+function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+    const words = text.split(' ');
+    let lines = [];
+    let currentLine = words[0];
+
+    for (let i = 1; i < words.length; i++) {
+        const testLine = currentLine + ' ' + words[i];
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth) {
+            lines.push(currentLine);
+            currentLine = words[i];
+        } else {
+            currentLine = testLine;
+        }
+    }
+    lines.push(currentLine);
+
+    const totalHeight = lines.length * lineHeight;
+    let startY = y - totalHeight / 2 + lineHeight / 2;
+
+    lines.forEach((line, idx) => {
+        ctx.fillText(line, x, startY + idx * lineHeight);
+    });
+}
+
+// رسم خلفية ساحة المعركة التكتيكية (شبكة رادار + إحداثيات عسكرية)
+function drawBattlefield(dt) {
+    // خلفية داكنة متدرجة
+    const bgGrad = ctx.createLinearGradient(0, hudHeight, 0, height);
+    bgGrad.addColorStop(0, '#0b0f15');
+    bgGrad.addColorStop(0.5, '#111822');
+    bgGrad.addColorStop(1, '#18202c');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // شبكة تكتيكية متحركة
+    gridOffset = (gridOffset + 18 * dt) % 50;
+    ctx.strokeStyle = 'rgba(242, 169, 0, 0.06)';
+    ctx.lineWidth = 1;
+
+    for (let x = 0; x < width; x += 50) {
+        ctx.beginPath();
+        ctx.moveTo(x, hudHeight);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+    }
+    for (let y = hudHeight + gridOffset; y < height; y += 50) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+    }
+
+    // رادار مركزي خافت في الخلفية
+    const radarX = width / 2;
+    const radarY = (height + hudHeight) / 2;
+    const maxR = Math.min(width, height - hudHeight) * 0.42;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(16, 185, 129, 0.09)';
+    ctx.lineWidth = 1.5;
+    [0.35, 0.7, 1].forEach(ratio => {
+        ctx.beginPath();
+        ctx.arc(radarX, radarY, maxR * ratio, 0, Math.PI * 2);
+        ctx.stroke();
+    });
+
+    // شعاع الرادار الدوار
+    radarAngle += dt * 1.1;
+    const grad = ctx.createRadialGradient(radarX, radarY, 10, radarX, radarY, maxR);
+    grad.addColorStop(0, 'rgba(16, 185, 129, 0.14)');
+    grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(radarX, radarY);
+    ctx.arc(radarX, radarY, maxR, radarAngle, radarAngle + 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // خط الدفاع الأحمر السفلي (Danger Line)
+    const dangerY = player.y - 36;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+    ctx.setLineDash([12, 8]);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, dangerY);
+    ctx.lineTo(width, dangerY);
+    ctx.stroke();
+    ctx.restore();
+}
+
+// رسم صندوق الإمداد الجوي (Airdrop Crate) مع المظلة
+function drawCrate(c, time) {
+    if (c.disabled) return;
+
+    const sway = Math.sin(time * 2.2 + c.swayOffset) * 3;
+    const drawX = c.x + sway;
+    const drawY = c.y;
+    const centerX = drawX + c.width / 2;
+
+    ctx.save();
+
+    // رسم المظلة فوق الصندوق
+    const chuteTopY = drawY - 26;
+    ctx.strokeStyle = 'rgba(203, 213, 225, 0.5)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(drawX + 14, drawY);
+    ctx.lineTo(centerX - 24, chuteTopY + 8);
+    ctx.moveTo(drawX + c.width - 14, drawY);
+    ctx.lineTo(centerX + 24, chuteTopY + 8);
+    ctx.stroke();
+
+    // قبة المظلة
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#F2A900';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(centerX, chuteTopY + 10, 26, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // جسم صندوق الإمداد التكتيكي (PUBG Airdrop Style)
+    const boxGrad = ctx.createLinearGradient(drawX, drawY, drawX, drawY + c.height);
+    boxGrad.addColorStop(0, '#1e293b');
+    boxGrad.addColorStop(1, '#0f172a');
+
+    ctx.fillStyle = boxGrad;
+    ctx.strokeStyle = '#F2A900';
+    ctx.lineWidth = 2.2;
+
+    // مستطيل بحواف دائرية
+    const r = 8;
+    ctx.beginPath();
+    ctx.roundRect(drawX, drawY, c.width, c.height, r);
+    ctx.fill();
+    ctx.stroke();
+
+    // شريط علوي ذهبي للصندوق
+    ctx.fillStyle = 'rgba(242, 169, 0, 0.22)';
+    ctx.fillRect(drawX + 2, drawY + 2, c.width - 4, 14);
+
+    // زوايا معدنية
+    ctx.fillStyle = '#F2A900';
+    ctx.fillRect(drawX, drawY, 8, 4);
+    ctx.fillRect(drawX + c.width - 8, drawY, 8, 4);
+    ctx.fillRect(drawX, drawY + c.height - 4, 8, 4);
+    ctx.fillRect(drawX + c.width - 8, drawY + c.height - 4, 8, 4);
+
+    // نص الخيار باللغة العربية بخط واضح وعريض
+    ctx.fillStyle = '#ffffff';
+    const fontSize = width < 520 ? 12 : (width < 850 ? 14 : 15);
+    ctx.font = `800 ${fontSize}px Cairo, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    drawWrappedText(ctx, c.text, centerX, drawY + c.height / 2 + 4, c.width - 14, fontSize + 4);
+
+    ctx.restore();
+}
+
+// رسم الجندي / البرج التكتيكي في الأسفل
+function drawPlayer() {
+    ctx.save();
+    ctx.translate(player.x, player.y);
+
+    // هالة رادار تحت اللاعب
+    ctx.fillStyle = 'rgba(242, 169, 0, 0.14)';
+    ctx.beginPath();
+    ctx.ellipse(0, 18, 36, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // قاعدة المدرعة / البرج
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#F2A900';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(-24, -10, 48, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // سبطانة البندقية الهجومية
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(-5, -38, 10, 28);
+    ctx.fillStyle = '#F2A900';
+    ctx.fillRect(-6, -42, 12, 6);
+
+    // خوذة Level 3 Spetsnaz Helmet أيقونية
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -4, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // قناع الخوذة الذهبي
+    ctx.fillStyle = '#F2A900';
+    ctx.fillRect(-9, -8, 18, 5);
+
+    // وميض إطلاق النار (Muzzle Flash)
+    if (muzzleFlashTimer > 0) {
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+        ctx.beginPath();
+        ctx.arc(0, -48, 14, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#F2A900';
+        ctx.beginPath();
+        ctx.moveTo(0, -68);
+        ctx.lineTo(-10, -44);
+        ctx.lineTo(10, -44);
+        ctx.closePath();
+        ctx.fill();
+    }
+
+    ctx.restore();
+}
+
+// التحديث الفيزيائي والمنطقي للإطار
+function update(dt) {
+    if (gameState !== 'PLAYING') return;
+
+    if (player.shootCooldown > 0) player.shootCooldown -= dt;
+    if (muzzleFlashTimer > 0) muzzleFlashTimer -= dt;
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 45);
+
+    // حركة اللاعب عبر لوحة المفاتيح
+    if (keys.left) {
+        player.x -= player.speed * dt;
+        player.targetX = null;
+    }
+    if (keys.right) {
+        player.x += player.speed * dt;
+        player.targetX = null;
+    }
+    if (keys.space) {
+        fireBullet();
+    }
+
+    // حركة اللاعب السلسة نحو مؤشر الماوس / اللمس
+    if (player.targetX !== null) {
+        const diff = player.targetX - player.x;
+        if (Math.abs(diff) > 2) {
+            player.x += diff * Math.min(1, dt * 16);
+        }
+    }
+
+    // تقييد حركة اللاعب داخل الشاشة
+    const margin = 35;
+    player.x = Math.max(margin, Math.min(width - margin, player.x));
+
+    // تحديث الرصاصات
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 6) b.trail.shift();
+
+        b.y += b.vy * dt;
+
+        // حذف الرصاصة إذا خرجت من الأعلى
+        if (b.y < hudHeight) {
+            bullets.splice(i, 1);
+            continue;
+        }
+
+        // فحص التصادم مع الصناديق
+        let hit = false;
+        for (let j = 0; j < crates.length; j++) {
+            const c = crates[j];
+            if (c.disabled) continue;
+
+            if (
+                b.x >= c.x &&
+                b.x <= c.x + c.width &&
+                b.y >= c.y &&
+                b.y <= c.y + c.height
+            ) {
+                bullets.splice(i, 1);
+                handleCrateHit(c);
+                hit = true;
+                break;
+            }
+        }
+        if (hit) break;
+    }
+
+    // تحديث نزول الصناديق
+    const dangerY = player.y - 36;
+    let reachedBottom = false;
+
+    for (let i = 0; i < crates.length; i++) {
+        const c = crates[i];
+        if (c.disabled) continue;
+        c.y += c.vy * dt;
+
+        if (c.y + c.height >= dangerY) {
+            reachedBottom = true;
+            break;
+        }
+    }
+
+    // إذا وصلت الصناديق لخط الدفاع دون تدمير الإجابة الصحيحة
+    if (reachedBottom) {
+        hp -= 25;
+        triggerDamageFeedback('-25 HP اختراق الدفاع!', width / 2, dangerY - 20);
+        updateHUD();
+
+        if (hp <= 0) {
+            endGame(false);
+        } else {
+            // إعادة إنزال نفس السؤال لإعطاء اللاعب فرصة أخرى
+            spawnQuestionWave();
+        }
+    }
+
+    // تحديث الجزيئات (Particles)
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.alpha -= p.decay * dt;
+        if (p.alpha <= 0) particles.splice(i, 1);
+    }
+
+    // تحديث موجات الصدمة (Shockwaves)
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+        const s = shockwaves[i];
+        s.radius += (s.maxRadius - s.radius) * Math.min(1, dt * 8);
+        s.alpha -= dt * 2.2;
+        if (s.alpha <= 0) shockwaves.splice(i, 1);
+    }
+
+    // تحديث النصوص العائمة (+100 / -25 HP)
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy * dt;
+        ft.alpha -= dt * 1.1;
+        if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+}
+
+// حلقة الرسم الرئيسية
+function render(time) {
+    ctx.save();
+
+    // تطبيق اهتزاز الشاشة عند الانفجار أو الضرر
+    if (screenShake > 0) {
+        const dx = (Math.random() - 0.5) * screenShake;
+        const dy = (Math.random() - 0.5) * screenShake;
+        ctx.translate(dx, dy);
+    }
+
+    const dt = 0.016;
+    drawBattlefield(dt);
+
+    // رسم الصناديق
+    crates.forEach(c => drawCrate(c, time / 1000));
+
+    // رسم الرصاصات المتوهجة
+    bullets.forEach(b => {
+        // ذيل الرصاصة
+        if (b.trail.length > 1) {
+            ctx.strokeStyle = 'rgba(242, 169, 0, 0.55)';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(b.trail[0].x, b.trail[0].y);
+            b.trail.forEach(pt => ctx.lineTo(pt.x, pt.y));
+            ctx.stroke();
+        }
+
+        // رأس الرصاصة
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#F2A900';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    });
+
+    // رسم اللاعب
+    drawPlayer();
+
+    // رسم موجات الصدمة
+    shockwaves.forEach(s => {
+        ctx.save();
+        ctx.strokeStyle = s.color;
+        ctx.globalAlpha = Math.max(0, s.alpha);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+    });
+
+    // رسم جزيئات الانفجار
+    particles.forEach(p => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    });
+
+    // رسم النصوص العائمة
+    floatingTexts.forEach(ft => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.alpha);
+        ctx.font = '900 18px Cairo, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f1319';
+        ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    });
+
+    ctx.restore();
+}
+
+// حلقة التشغيل المستمرة (Game Loop)
+let lastTimestamp = 0;
+function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000 || 0.016);
+    lastTimestamp = timestamp;
+
+    update(dt);
+    render(timestamp);
+
+    requestAnimationFrame(gameLoop);
+}
+
+/**
+ * ============================================================================
+ * 4. مستمعات الأحداث (الماوس، اللمس، لوحة المفاتيح، الأزرار)
+ * ============================================================================
+ */
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = true;
+    if (e.code === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = true;
+    if (e.code === 'Space' || e.code === 'ArrowUp') {
+        e.preventDefault();
+        keys.space = true;
+        fireBullet();
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keys.left = false;
+    if (e.code === 'ArrowRight' || e.key === 'd' || e.key === 'D') keys.right = false;
+    if (e.code === 'Space' || e.code === 'ArrowUp') keys.space = false;
+});
+
+// تحكم الماوس
+canvas.addEventListener('mousedown', (e) => {
+    if (gameState !== 'PLAYING') return;
+    isPointerDown = true;
+    player.targetX = e.clientX;
+    fireBullet();
+});
+
+window.addEventListener('mousemove', (e) => {
+    if (gameState !== 'PLAYING') return;
+    if (isPointerDown) {
+        player.targetX = e.clientX;
+    }
+});
+
+window.addEventListener('mouseup', () => {
+    isPointerDown = false;
+});
+
+// تحكم اللمس للهواتف والأجهزة اللوحية
+canvas.addEventListener('touchstart', (e) => {
+    if (gameState !== 'PLAYING') return;
+    e.preventDefault();
+    isPointerDown = true;
+    const touch = e.touches[0];
+    player.targetX = touch.clientX;
+    fireBullet();
+}, { passive: false });
+
+canvas.addEventListener('touchmove', (e) => {
+    if (gameState !== 'PLAYING') return;
+    e.preventDefault();
+    const touch = e.touches[0];
+    player.targetX = touch.clientX;
+    // إطلاق مستمر أثناء السحب على الجوال لتجربة لعب سلسة
+    fireBullet();
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => {
+    isPointerDown = false;
+});
+
+// أزرار الواجهة
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('win-replay-btn').addEventListener('click', startGame);
+document.getElementById('lose-replay-btn').addEventListener('click', startGame);
+
+const muteBtn = document.getElementById('mute-btn');
+muteBtn.addEventListener('click', () => {
+    const isMuted = audio.toggleMute();
+    document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+    document.getElementById('mute-label').textContent = isMuted ? 'صامت' : 'الصوت';
+});
+
+// التهيئة عند تحميل الصفحة
+window.onload = function () {
+    resizeCanvas();
+    updateHUD();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
